@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Whack-a-Mole</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: system-ui, sans-serif;
+    background: linear-gradient(135deg, #87ceeb, #4a90e2);
+    color: #fff;
+    user-select: none;
+  }
+  h1 { margin: 10px 0; font-size: 2.5rem; text-shadow: 2px 2px 0 #2c5d99; }
+  .hud {
+    display: flex;
+    gap: 20px;
+    font-size: 1.25rem;
+    margin-bottom: 16px;
+    background: rgba(0,0,0,0.25);
+    padding: 8px 16px;
+    border-radius: 8px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 110px);
+    grid-template-rows: repeat(3, 110px);
+    gap: 14px;
+  }
+  .hole {
+    background: radial-gradient(ellipse at center, #4a2c12 0%, #2b1808 70%);
+    border-radius: 50%;
+    overflow: hidden;
+    position: relative;
+    cursor: pointer;
+    box-shadow: inset 0 6px 12px rgba(0,0,0,0.6);
+  }
+  .mole {
+    position: absolute;
+    bottom: -100%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80%;
+    height: 80%;
+    background: radial-gradient(circle at 50% 35%, #a0522d 0%, #6b3410 80%);
+    border-radius: 50% 50% 45% 45%;
+    transition: bottom 0.15s ease-out;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+  }
+  .hole.up .mole { bottom: 8%; }
+  .hole.bonk .mole { background: radial-gradient(circle at 50% 35%, #ff6b6b 0%, #c92a2a 80%); }
+  button {
+    margin-top: 18px;
+    padding: 10px 22px;
+    font-size: 1.1rem;
+    border: none;
+    border-radius: 6px;
+    background: #ffd43b;
+    color: #333;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #b58900;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #b58900; }
+  .msg { margin-top: 12px; font-size: 1.1rem; min-height: 1.4em; }
+</style>
+</head>
+<body>
+  <h1>Whack-a-Mole</h1>
+  <div class="hud">
+    <div>Score: <span id="score">0</span></div>
+    <div>Time: <span id="time">30</span>s</div>
+    <div>Best: <span id="best">0</span></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <button id="startBtn">Start Game</button>
+  <div class="msg" id="msg">Click Start, then whack the moles!</div>
+
+<script>
+  const grid = document.getElementById('grid');
+  const scoreEl = document.getElementById('score');
+  const timeEl = document.getElementById('time');
+  const bestEl = document.getElementById('best');
+  const msg = document.getElementById('msg');
+  const startBtn = document.getElementById('startBtn');
+
+  const HOLES = 9;
+  const holes = [];
+  for (let i = 0; i < HOLES; i++) {
+    const h = document.createElement('div');
+    h.className = 'hole';
+    const m = document.createElement('div');
+    m.className = 'mole';
+    m.textContent = '🐹';
+    h.appendChild(m);
+    h.addEventListener('click', () => whack(i));
+    grid.appendChild(h);
+    holes.push(h);
+  }
+
+  let score = 0, timeLeft = 30, running = false, popTimer, tickTimer;
+  let activeHole = -1;
+  let best = Number(localStorage.getItem('wam_best') || 0);
+  bestEl.textContent = best;
+
+  function popMole() {
+    if (!running) return;
+    if (activeHole >= 0) holes[activeHole].classList.remove('up');
+    let next;
+    do { next = Math.floor(Math.random() * HOLES); } while (next === activeHole);
+    activeHole = next;
+    holes[activeHole].classList.add('up');
+    const delay = 600 + Math.random() * 700;
+    popTimer = setTimeout(popMole, delay);
+  }
+
+  function whack(i) {
+    if (!running) return;
+    if (i !== activeHole) return;
+    score++;
+    scoreEl.textContent = score;
+    holes[i].classList.add('bonk');
+    setTimeout(() => holes[i].classList.remove('bonk'), 120);
+    holes[i].classList.remove('up');
+    activeHole = -1;
+  }
+
+  function tick() {
+    timeLeft--;
+    timeEl.textContent = timeLeft;
+    if (timeLeft <= 0) endGame();
+  }
+
+  function startGame() {
+    score = 0; timeLeft = 30; running = true;
+    scoreEl.textContent = 0;
+    timeEl.textContent = timeLeft;
+    msg.textContent = 'Go!';
+    startBtn.disabled = true;
+    popMole();
+    tickTimer = setInterval(tick, 1000);
+  }
+
+  function endGame() {
+    running = false;
+    clearTimeout(popTimer);
+    clearInterval(tickTimer);
+    if (activeHole >= 0) holes[activeHole].classList.remove('up');
+    activeHole = -1;
+    if (score > best) {
+      best = score;
+      localStorage.setItem('wam_best', best);
+      bestEl.textContent = best;
+      msg.textContent = `New best: ${score}! `;
+    } else {
+      msg.textContent = `Time's up — score: ${score}.`;
+    }
+    startBtn.disabled = false;
+    startBtn.textContent = 'Play Again';
+  }
+
+  startBtn.addEventListener('click', startGame);
+</script>
+</body>
+</html>
